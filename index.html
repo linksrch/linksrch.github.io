@@ -106,6 +106,7 @@ h1{display:none}
 <div id="stage" aria-hidden="true">
 <div class="bubble"><img alt="" referrerpolicy="no-referrer" src="https://cdn-dn6.linkm.me/avatars/d4fb7925-7f2e-45d6-83b8-ebaf6b8037f7/320x320/1793973547058486978_320_320.jpeg"></div>
 <div class="bubble"><img alt="" referrerpolicy="no-referrer" src="https://cdn-dn6.linkm.me/avatars/a0653659-ec30-4d43-b243-5222b1d4aa2b/320x320/1785931167741947368_320_320.jpeg"></div>
+<div class="bubble"><img alt="" referrerpolicy="no-referrer" src="https://cdn-dn6.linkm.me/avatars/e0146106-f933-45ad-a98f-ec03bc87ad9c/320x320/1793974300255881553_320_320.jpeg"></div>
 <canvas id="gl"></canvas>
 </div>
 <header>
@@ -309,7 +310,7 @@ new IntersectionObserver(([e]) => { if (e.isIntersecting && more && !busy) load(
 
   const frag = `
 precision highp float;
-uniform vec2 r; uniform float t; uniform vec3 L0, L1;
+uniform vec2 r; uniform float t; uniform vec3 L0, L1, L2;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float link(vec3 p){p.x-=clamp(p.x,-.34,.34);return length(vec2(length(p.xy)-.43,p.z))-.13;}
 float map(vec3 p){
@@ -338,7 +339,7 @@ vec2 lens(vec2 u, vec3 L){
 void main(){
   float side=min(r.x,r.y);
   vec2 u=(gl_FragCoord.xy-.5*r)/side;
-  u=lens(lens(u,L0),L1);
+  u=lens(lens(lens(u,L0),L1),L2);
   u.y-=${LIFT}*r.y/side;
   vec3 o=vec3(0,0,6.4), d=normalize(vec3(u,-${FOCAL}));
   float s=0.;
@@ -369,7 +370,7 @@ void main(){
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       U = {};
-      for (const n of ["r", "t", "L0", "L1"]) U[n] = gl.getUniformLocation(prog, n);
+      for (const n of ["r", "t", "L0", "L1", "L2"]) U[n] = gl.getUniformLocation(prog, n);
     } else console.warn(gl.getProgramInfoLog(prog));
   }
 
@@ -402,7 +403,7 @@ void main(){
     const W = c.clientWidth, H = c.clientHeight, side = Math.min(W, H);
     const k = Math.min(devicePixelRatio, 2), s = still.matches ? 0 : time / 1000;
     const lenses = bubbles.map((el, n) => {
-      const angle = spin + n * Math.PI;             // всегда напротив друг друга
+      const angle = spin + n * 2 * Math.PI / bubbles.length;   // на равном расстоянии по кругу
       const depth = ORBIT * Math.cos(angle), flat = ORBIT * Math.sin(angle), drop = -depth * Math.sin(pitch);
       const x = flat * Math.cos(ROLL) - drop * Math.sin(ROLL);
       const y = flat * Math.sin(ROLL) + drop * Math.cos(ROLL);
@@ -412,7 +413,7 @@ void main(){
       const size = side * BUBBLE * near;
       el.style.width = el.style.height = size + "px";
       el.style.transform = `translate(${px - size / 2}px,${py - size / 2}px)`;
-      el.style.zIndex = z > 0 ? 3 : 1;                          // перед цепью или за ней
+      el.style.zIndex = z > 0 ? 30 + Math.round(z * 10) : z > -.7 ? 1 : 0;   // холст цепи на 2; ближний пузырёк сверху
       el.style.filter = `brightness(${Math.min(1, .78 + z * .2)})`;
       return [px * k, (H - py) * k, z > 0 ? size / 2 * k : 0];
     });
@@ -423,6 +424,7 @@ void main(){
     gl.uniform1f(U.t, s);
     gl.uniform3f(U.L0, ...lenses[0]);
     gl.uniform3f(U.L1, ...lenses[1]);
+    gl.uniform3f(U.L2, ...lenses[2]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   requestAnimationFrame(draw);
